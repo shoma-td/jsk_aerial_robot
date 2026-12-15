@@ -56,3 +56,8 @@ install(DIRECTORY launch scripts
   DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
   USE_SOURCE_PERMISSIONS
 )
+
+catkin_install_python(PROGRAMS
+  scripts/apriltag_control/apriltag_approach.py
+  DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
+)
