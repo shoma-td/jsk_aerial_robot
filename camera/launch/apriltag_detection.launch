@@ -39,7 +39,10 @@
   </node>
 
   <node if="$(arg image_view)" name="image_view" pkg="image_view" type="image_view" output="screen">
-    <remap from="image" to="/tag_detections_image" />
+    <remap from="image" to="/tag_detections_image" />cd ~/ros/jsk_aerial_robot_ws/src/jsk_aerial_robot
+
+git reset --soft HEAD^
+git reset
     <param name="autosize" value="true" />
   </node>
 </launch>
