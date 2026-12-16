@@ -35,7 +35,7 @@
   <!-- Relative nav/state topics resolve under /beetle<robot_id>. -->
   <group ns="beetle$(arg robot_id)">
     <node pkg="aerial_robot_base"
-          type="apriltag_control/apriltag_approach.py"
+          type="apriltag_approach.py"
           name="apriltag_approach"
           output="screen">
       <param name="enable_control" value="$(arg enable_control)" />
