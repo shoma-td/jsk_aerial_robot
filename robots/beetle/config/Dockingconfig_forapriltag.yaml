@@ -13,6 +13,7 @@ docking:
   approach_slowdown_distance: 0.15  # measured interface gap, m; speed ramps down before this
   correction_speed: 0.02      # relative Y correction speed, m/s
   relative_correction_gain: 0.5  # prealignment X / relative Y gain, 1/s
+  y_position_filter_time: 0.1  # relative Y position low-pass time constant, s
   height_correction_gain: 0.2  # relative Z error -> height target velocity, 1/s
   height_correction_speed: 0.01  # Z target velocity limit, m/s
   height_velocity_damping: 0.4  # filtered relative vertical velocity damping

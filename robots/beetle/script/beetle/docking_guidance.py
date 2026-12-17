@@ -15,6 +15,7 @@ class DockingConfig:
     approach_slowdown_distance: float = 0.15
     correction_speed: float = 0.02
     relative_correction_gain: float = 0.5
+    y_position_filter_time: float = 0.1
     height_correction_gain: float = 0.2
     height_correction_speed: float = 0.01
     height_velocity_damping: float = 0.4
@@ -107,6 +108,7 @@ class DockingGuidance:
         self.velocity = np.zeros(3)
         self.correction = RelativePositionCorrection(config.relative_correction_gain)
         self.height_correction = DampedHeightCorrection(config)
+        self.filtered_y = None
         self.approach_goal_x = None
         self.correction_locked = False
 
@@ -119,6 +121,7 @@ class DockingGuidance:
         self.command = None
         self.previous_time = None
         self.velocity[:] = 0.0
+        self.filtered_y = None
         self.height_correction.reset_velocity()
 
     def axial_speed_limit(self, gap):
@@ -146,12 +149,18 @@ class DockingGuidance:
             return self.phase
         dt = 0.0 if self.previous_time is None else max(0.0, stamp-self.previous_time)
         self.previous_time = stamp
+        if self.filtered_y is None:
+            self.filtered_y = float(p[1])
+        elif dt > 0:
+            alpha = dt/(c.y_position_filter_time+dt)
+            self.filtered_y += alpha*(float(p[1])-self.filtered_y)
         if self.command is None:
             self.command = q.copy()
         angle_errors = np.abs((r+np.pi) % (2*np.pi)-np.pi)
         old_command = self.command.copy()
         if self.phase == 'prealign':
             error = p-np.array([c.prealign_gap, 0, 0])
+            error[1] = self.filtered_y
             velocity = self.correction.velocity(error[:2], [c.approach_speed, c.correction_speed])
             self.command[:2] += velocity*dt
             arrived = (abs(p[0]-c.prealign_gap) < c.position_tolerance and
@@ -178,7 +187,7 @@ class DockingGuidance:
                         c.slowdown_gain*abs(self.approach_goal_x-old_x))
             self.command[0] = move_towards(old_x, self.approach_goal_x, speed*dt)
             if not self.correction_locked:
-                self.command[1] += self.correction.velocity(p[1], c.correction_speed)*dt
+                self.command[1] += self.correction.velocity(self.filtered_y, c.correction_speed)*dt
         contact = self.phase == 'approach' and p[0] <= c.contact_lock_gap
         self.command[2] = self.height_correction.update(
             self.command[2], p[2], q[2], dt, contact, enabled=not self.correction_locked)
