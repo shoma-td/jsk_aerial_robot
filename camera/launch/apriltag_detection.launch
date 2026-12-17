@@ -32,7 +32,8 @@
     <remap from="camera_info" to="/usb_cam/camera_info" /> -->
     <remap from="image_rect" to="/usb_cam/image_rect" unless="$(arg simulation)" />
     <remap from="image_rect" to="/beetle1/usb_cam/image_raw" if="$(arg simulation)" />
-    <remap from="camera_info" to="/beetle1/usb_cam/camera_info" />
+    <remap from="camera_info" to="/beetle1/usb_cam/camera_info" if="$(arg simulation)" />
+    <remap from="camera_info" to="/usb_cam/camera_info" unless="$(arg simulation)" />
     <param name="publish_tag_detections_image" type="bool" value="true" />
     <rosparam command="load" file="$(find apriltag_ros)/config/settings.yaml" />
     <rosparam command="load" file="$(find camera)/config/tags.yaml" />
