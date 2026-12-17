@@ -8,6 +8,7 @@
   <arg name="leader_model" default="beetle_tag_leader" />
   <arg name="follower_model" default="beetle_dock_follower" />
   <arg name="follower_spawn_x" default="0.8" />
+  <arg name="follower_spawn_y" default="0.0" />
 
   <!-- leader: robot_id=1. Gazebo is started here. -->
   <include file="$(find beetle)/launch/bringup.launch">
@@ -34,7 +35,7 @@
     <arg name="robot_id" value="2" />
     <arg name="beetle_model" value="$(arg follower_model)" />
     <arg name="spawn_x" value="$(arg follower_spawn_x)" />
-    <arg name="spawn_y" value="0.0" />
+    <arg name="spawn_y" value="$(arg follower_spawn_y)" />
     <arg name="spawn_z" value="0.0" />
     <arg name="spawn_yaw" value="0.0" />
   </include>
