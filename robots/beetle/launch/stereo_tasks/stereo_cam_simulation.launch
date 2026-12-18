@@ -8,6 +8,14 @@
   <arg name="model" default="beetle_side_cam" />          <!-- 両機共通 -->
   <arg name="follower_spawn_x" default="0.8" />
   <arg name="follower_spawn_y" default="0.0" />
+  <arg name="jpeg_quality" default="95" />                <!-- 録画用 image_raw/compressed の品質 -->
+
+  <!-- 録画用の圧縮設定。カメラの publisher 起動前に設定する必要があるので bringup より前に置く。
+       圧縮は /compressed の購読者（rosbag など）がいるときだけ行われる -->
+  <param name="/beetle1/side_cam/image_raw/compressed/format" value="jpeg" />
+  <param name="/beetle1/side_cam/image_raw/compressed/jpeg_quality" value="$(arg jpeg_quality)" />
+  <param name="/beetle2/side_cam/image_raw/compressed/format" value="jpeg" />
+  <param name="/beetle2/side_cam/image_raw/compressed/jpeg_quality" value="$(arg jpeg_quality)" />
 
   <!-- leader: robot_id=1。Gazebo はここで起動 -->
   <include file="$(find beetle)/launch/bringup.launch">

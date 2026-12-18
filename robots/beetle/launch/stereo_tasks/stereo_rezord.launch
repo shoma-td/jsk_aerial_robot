@@ -6,8 +6,8 @@
   <node pkg="rosbag" type="record" name="stereo_record" output="screen"
         args="-o $(arg bag_prefix) --buffsize=2048 --chunksize=1024
               /clock /tf /tf_static
-              /beetle1/side_cam/image_raw /beetle1/side_cam/camera_info
-              /beetle2/side_cam/image_raw /beetle2/side_cam/camera_info
+              /beetle1/side_cam/image_raw/compressed /beetle1/side_cam/camera_info
+              /beetle2/side_cam/image_raw/compressed /beetle2/side_cam/camera_info
               /beetle1/ground_truth /beetle2/ground_truth
               /beetle1/uav/cog/odom /beetle2/uav/cog/odom
               /gazebo/model_states

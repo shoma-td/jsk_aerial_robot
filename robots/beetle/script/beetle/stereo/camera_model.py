@@ -53,7 +53,8 @@ class CameraModel(object):
                    D=c['distortion_coefficients']['data'],
                    width=c['image_width'], height=c['image_height'],
                    frame_id=frame_id or c.get('camera_name', ''))
-
+    
+    # you may change the center of projection (cx, cy) without changing the distortion coefficients
     @classmethod
     def from_hfov(cls, width, height, hfov, frame_id=''):
         """Nominal model with the same formula as gazebo_ros_camera."""
