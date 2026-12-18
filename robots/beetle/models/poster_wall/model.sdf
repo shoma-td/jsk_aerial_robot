@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<sdf version="1.6">
+  <model name="poster_wall">
+    <static>true</static>
+    <!-- モデル原点 = 壁の下端中央（地面）。world 側の pose は地面上の位置だけ指定すればよい -->
+    <link name="link">
+      <pose>0 0 1.0 0 0 0</pose>   <!-- 高さ2mの中心 = カメラ高さ ≈ 1.0m -->
+
+      <collision name="collision">
+        <geometry>
+          <box><size>4.0 0.02 2.0</size></box>   <!-- 幅(x) 厚さ(y) 高さ(z) -->
+        </geometry>
+      </collision>
+
+      <visual name="visual">
+        <geometry>
+          <box><size>4.0 0.02 2.0</size></box>
+        </geometry>
+        <material>
+          <script>
+            <uri>model://poster_wall/materials/scripts</uri>
+            <uri>model://poster_wall/materials/textures</uri>
+            <name>Poster/Image</name>
+          </script>
+        </material>
+        <cast_shadows>false</cast_shadows>   <!-- 機体の影が特徴点を壊さないように -->
+      </visual>
+    </link>
+  </model>
+</sdf>

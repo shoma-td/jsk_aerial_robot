@@ -1,0 +1,20 @@
+material Poster/Image
+{
+  technique
+  {
+    pass
+    {
+      // 固定輝度
+      // （照明変化の評価をしたくなったら lighting on + ambient/diffuse 1 1 1 に）
+      lighting off
+
+      texture_unit
+      {
+        texture poster.jpg
+        tex_address_mode clamp
+        filtering anisotropic
+        max_anisotropy 8
+      }
+    }
+  }
+}
