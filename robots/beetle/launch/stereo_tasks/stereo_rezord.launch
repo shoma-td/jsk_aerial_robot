@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<launch>
+  <arg name="bag_prefix" default="$(env HOME)/bags/stereo" />   <!-- 例: ~/bags/stereo_2026-12-18-12-00-00.bag -->
+  <arg name="extra_topics" default="" />
+
+  <node pkg="rosbag" type="record" name="stereo_record" output="screen"
+        args="-o $(arg bag_prefix) --buffsize=2048 --chunksize=1024
+              /clock /tf /tf_static
+              /beetle1/side_cam/image_raw /beetle1/side_cam/camera_info
+              /beetle2/side_cam/image_raw /beetle2/side_cam/camera_info
+              /beetle1/ground_truth /beetle2/ground_truth
+              /beetle1/uav/cog/odom /beetle2/uav/cog/odom
+              /gazebo/model_states
+              $(arg extra_topics)" />
+</launch>
