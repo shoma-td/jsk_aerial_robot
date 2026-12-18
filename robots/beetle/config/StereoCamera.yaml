@@ -1,0 +1,36 @@
+stereo:
+  leader: beetle1
+  follower: beetle2
+  direction: 1                    # タグ版と同じ。follower は leader の +x 側
+
+  # ---- 内部パラメータ ----
+  intrinsics:
+    source: camera_info           # camera_info | yaml   （実機では yaml）
+    yaml_files:                   # source: yaml のとき。camera_calibration 出力形式
+      beetle1: ""
+      beetle2: ""
+    nominal:                      # xacro と一致させる。camera_info との整合チェック用
+      width: 640
+      height: 480
+      hfov: 1.3962634
+    tolerance_px: 0.5             # nominal と実際の K の差の許容量stereo:
+
+  # ---- 外部パラメータ（機体内）----
+  extrinsics:
+    root_to_fc:            {xyz: [0.0, 0.0, 0.06747],  rpy: [0.0, 0.0, 0.0]}
+    fc_to_camera_link:     {xyz: [0.0, 0.24, 0.13853], rpy: [0.0, 0.0, 1.570796]}
+    camera_link_to_optical: {xyz: [0.0, 0.0, 0.0],      rpy: [-1.570796, 0.0, -1.570796]}
+    # 機体ごとに違う場合だけ上書き（実機で取り付け誤差を入れる用）
+    overrides:
+      beetle2: {}
+
+  # ---- 合体時の機体間関係（設計値）----
+  docking:
+    leader_connector:   {xyz: [0.26, 0.0, 0.0],  rpy: [0.0, 0.0, 0.0]}   # root 基準
+    follower_connector: {xyz: [-0.26, 0.0, 0.0], rpy: [0.0, 0.0, 0.0]}  # root 基準
+    # 感度解析用: 合体設計値にわざと誤差を足す（通常 0）
+    perturbation: {xyz: [0.0, 0.0, 0.0], rpy_deg: [0.0, 0.0, 0.0]}
+
+  # ---- フレーム名（正解比較・rviz 用）----
+  frames:
+    camera_optical: side_camera_optical_frame    # 実際は "<robot>/<この名前>"
