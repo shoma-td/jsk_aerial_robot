@@ -2,6 +2,9 @@
 <launch>
   <!-- simulation:=true : camera image (/usb_cam/image_raw) is published by gazebo, run tag detection only -->
   <arg name="simulation" default="false" />
+  <!-- Simulated camera robot namespace. Single-robot demo uses beetle1;
+       the assembly demo overrides this to beetle2 (the follower camera). -->
+  <arg name="simulation_robot_ns" default="beetle1" />
   <arg name="video_device" default="/dev/video4" />
   <arg name="launch_prefix" default="" /> <!-- "gdbserver localhost:10000" for remote debugging -->
   <arg name="node_namespace" default="apriltag_ros_continuous_node" />
@@ -31,8 +34,8 @@
     <remap from="image_rect" to="/usb_cam/image_raw" if="$(arg simulation)" />
     <remap from="camera_info" to="/usb_cam/camera_info" /> -->
     <remap from="image_rect" to="/usb_cam/image_rect" unless="$(arg simulation)" />
-    <remap from="image_rect" to="/beetle1/usb_cam/image_raw" if="$(arg simulation)" />
-    <remap from="camera_info" to="/beetle1/usb_cam/camera_info" if="$(arg simulation)" />
+    <remap from="image_rect" to="/$(arg simulation_robot_ns)/usb_cam/image_raw" if="$(arg simulation)" />
+    <remap from="camera_info" to="/$(arg simulation_robot_ns)/usb_cam/camera_info" if="$(arg simulation)" />
     <remap from="camera_info" to="/usb_cam/camera_info" unless="$(arg simulation)" />
     <param name="publish_tag_detections_image" type="bool" value="true" />
     <rosparam command="load" file="$(find apriltag_ros)/config/settings.yaml" />

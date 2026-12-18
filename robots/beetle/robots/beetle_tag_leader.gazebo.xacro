@@ -10,7 +10,34 @@
   <xacro:include filename="$(find aerial_robot_simulation)/xacro/spinal.gazebo.xacro" />
   <xacro:gazebo_spinal robot_name="$(arg robot_name)" mag_frame="fc" />
 
-  <!-- 合体用タグ板（5 cm 角）。leader の +x 側の上部に、+x 方向（follower 側）を向けて付ける -->
+  <!-- leader の +x 側上部に固定する黄色い壁 -->
+<link name="docking_wall_link">
+  <inertial>
+    <mass value="0.00001"/>
+    <inertia ixx="0.000001" ixy="0" ixz="0" iyy="0.000001" iyz="0" izz="0.000001"/>
+  </inertial>
+  <visual>
+    <geometry>
+      <!-- 80 mm so the 62.5 mm tag plate (with white quiet zone) fits on it -->
+      <box size="0.01 0.08 0.08"/>
+    </geometry>
+    <material name="docking_wall_yellow">   <!-- name を追加 -->
+        <color rgba="1.0 0.8 0.0 1.0"/>
+    </material>
+  </visual>
+</link>
+
+<joint name="fc_to_docking_wall" type="fixed">
+  <parent link="fc"/>
+  <child link="docking_wall_link"/>
+  <!-- Raise the tag by 10 mm above the previous mount. -->
+  <origin xyz="0.1245 0 0.14353" rpy="0 0 3.141592"/>
+</joint>
+
+  <!-- AprilTag plate toward the follower (+X): 50 mm black square (tags.yaml size 0.05)
+       plus a one-cell (6.25 mm) white quiet zone on each side = 62.5 mm.
+       Without the white margin the black border touches the yellow wall and
+       apriltag_ros (which converts rgb8 images as if they were BGR) fails to detect it. -->
 <link name="docking_tag_link">
   <inertial>
     <mass value="0.00001"/>
@@ -18,19 +45,24 @@
   </inertial>
   <visual>
     <geometry>
-      <box size="0.001 0.05 0.05"/>
+      <box size="0.001 0.0625 0.0625"/>
     </geometry>
   </visual>
 </link>
 
-<joint name="fc_to_docking_tag" type="fixed">
-  <parent link="fc"/>
+<gazebo reference="docking_wall_link">
+  <material>Gazebo/Yellow</material>
+</gazebo>
+
+<joint name="wall_to_docking_tag" type="fixed">
+  <parent link="docking_wall_link"/>
   <child link="docking_tag_link"/>
-  <origin xyz="0.10 0 0.13853" rpy="0 0 3.141592"/>
+  <!-- The wall is yawed by pi, so local -X is its follower-facing surface. -->
+  <origin xyz="-0.0055 0 0.005" rpy="0 0 0"/>
 </joint>
 
 <gazebo reference="docking_tag_link">
-  <material>AprilTag/ID0</material>
+  <material>AprilTag/ID0_margin</material>
 </gazebo>
 
   <!-- gazebo plugin for docking mech -->

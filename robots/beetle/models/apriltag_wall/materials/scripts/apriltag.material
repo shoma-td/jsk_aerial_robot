@@ -12,3 +12,19 @@ material AprilTag/ID0
     }
   }
 }
+
+// Same tag with a one-cell white quiet zone (10x10 cells, black border = inner 8 cells).
+material AprilTag/ID0_margin
+{
+  technique
+  {
+    pass
+    {
+      texture_unit
+      {
+        texture tag36h11_0_margin.png
+        filtering none
+      }
+    }
+  }
+}

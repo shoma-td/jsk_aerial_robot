@@ -43,6 +43,7 @@
   <!-- Tag detection: needs /usb_cam/image_raw and /usb_cam/camera_info from the follower camera. -->
   <include file="$(find camera)/launch/apriltag_detection.launch">
     <arg name="simulation" value="true" />
+    <arg name="simulation_robot_ns" value="beetle2" />
     <arg name="image_view" value="$(arg image_view)" />
   </include>
 

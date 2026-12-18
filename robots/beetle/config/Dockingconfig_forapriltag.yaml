@@ -2,8 +2,12 @@ docking:
   tag:
     camera_xyz: [0.02, 0.0, 0.206]
     camera_rpy: [-1.570796, 0.0, 1.570796]
-    tag_xyz:    [-0.16, 0.0, 0.206]
-    tag_rpy:    [-1.570796, 0.0, 1.570796]
+    # Tag center is 130 mm behind the connector plane at x=0.26.
+    # Its height includes the leader's 0.06747 m fc offset.
+    tag_xyz:    [-0.13, 0.0, 0.216]
+    # apriltag_ros tag frame: x right, y up, z out of the tag toward the camera
+    # (a frontal tag is reported as 180 deg about the optical x axis).
+    tag_rpy:    [1.570796, 0.0, 1.570796]
   prealign_gap: 0.15           # intermediate interface gap, m
   position_tolerance: 0.02     # prealignment gap error and Y/Z errors, m
   prealign_angle_tolerance_deg: 3.0  # mutual interface RPY before approach
