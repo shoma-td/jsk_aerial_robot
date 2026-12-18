@@ -1,0 +1,146 @@
+<?xml version="1.0"?>
+<robot
+    xmlns:xacro="http://www.ros.org/wiki/xacro" name="beetle" >
+  <xacro:arg name="robot_name" default="beetle" />
+
+  <!-- カメラのノイズと歪み -->
+  <xacro:arg name="cam_noise" default="false" />
+  <xacro:arg name="cam_distortion" default="false" />
+  
+  <!-- カメラの位置と向き -->
+  <xacro:property name="cam_x" value="0.0" />
+  <xacro:property name="cam_y" value="0.24" />
+  <xacro:property name="cam_z" value="0.13853" />
+  <xacro:property name="cam_width" value="640" />
+  <xacro:property name="cam_height" value="480" />
+  <xacro:property name="cam_hfov" value="1.3962634" />   <!-- 80 deg -->
+  <xacro:property name="cam_rate" value="30.0" />
+  <xacro:property name="cam_k1" value="-0.10" />
+  <xacro:property name="cam_k2" value="0.02" />
+
+  <xacro:include filename="$(find beetle)/robots/beetle.urdf.xacro" />
+
+  <!-- ★ 横向きカメラ本体 -->
+  <link name="side_camera_link">
+    <inertial>
+      <mass value="0.00001"/>
+      <inertia
+        ixx="0.000001" ixy="0" ixz="0"
+        iyy="0.000001" iyz="0"
+        izz="0.000001"/>
+    </inertial>
+    <visual>
+      <geometry>
+        <box size="0.04 0.03 0.02"/>
+      </geometry>
+    </visual>
+  </link>
+
+  <!--横向きカメラの接続-->
+  <joint name="fc_to_side_camera" type="fixed">
+    <parent link="fc"/>
+    <child link="side_camera_link"/>
+    <origin xyz="${cam_x} ${cam_y} ${cam_z}" rpy="0 0 ${pi/2}"/>
+  </joint>
+
+  <link name="side_camera_optical_frame">
+    <inertial>
+      <mass value="0.00001"/>
+      <inertia
+        ixx="0.000001" ixy="0" ixz="0"
+        iyy="0.000001" iyz="0"
+        izz="0.000001"/>
+    </inertial>
+  </link>
+
+  <joint name="side_camera_to_optical_frame" type="fixed">
+    <parent link="side_camera_link"/>
+    <child link="side_camera_optical_frame"/>
+    <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+  </joint>
+
+  <!-- gazebo plugin for default controller and sensors -->
+  <xacro:include filename="$(find aerial_robot_simulation)/xacro/spinal.gazebo.xacro" />
+  <xacro:gazebo_spinal robot_name="$(arg robot_name)" mag_frame="fc" />
+
+  <!-- gazebo plugin for docking mech -->
+  <gazebo>
+    <plugin name="gazebo_grasp_fix" filename="libgazebo_grasp_fix.so">
+      <arm>
+        <arm_name>docking_mech</arm_name>
+        <palm_link>dummy_palm</palm_link>
+        <gripper_link>dummy_gripper</gripper_link>
+      </arm>
+      <forces_angle_tolerance>90</forces_angle_tolerance>
+      <update_rate>50</update_rate>
+      <grip_count_threshold>0</grip_count_threshold>
+      <max_grip_count>1</max_grip_count>
+      <release_tolerance>1</release_tolerance>
+      <disable_collisions_on_attach>false</disable_collisions_on_attach>
+      <contact_topic>__default_topic__</contact_topic>
+    </plugin>
+  </gazebo>
+
+  <!-- ★ 横向きカメラセンサ -->
+  <gazebo reference="side_camera_link">
+    <sensor type="camera" name="side_camera_sensor">
+      <always_on>true</always_on>
+      <update_rate>${cam_rate}</update_rate>
+      <visualize>true</visualize>
+
+      <camera name="side_camera">
+        <horizontal_fov>${cam_hfov}</horizontal_fov>
+        <image>
+          <width>${cam_width}</width>
+          <height>${cam_height}</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip>
+          <near>0.05</near>
+          <far>10.0</far>
+        </clip>
+        <!-- ★ 画素ノイズ（特徴点・三角測量のロバスト性評価用） -->
+        <xacro:if value="$(arg cam_noise)">
+          <noise>
+            <type>gaussian</type>
+            <mean>0.0</mean>
+            <stddev>0.007</stddev>
+          </noise>
+        </xacro:if>
+        <!-- ★ レンズ歪み（校正処理の検証用） -->
+        <xacro:if value="$(arg cam_distortion)">
+          <distortion>
+            <k1>${cam_k1}</k1>
+            <k2>${cam_k2}</k2>
+            <k3>0.0</k3>
+            <p1>0.0</p1>
+            <p2>0.0</p2>
+            <center>0.5 0.5</center>
+          </distortion>
+        </xacro:if>
+      </camera>
+
+      <plugin name="side_camera_controller"
+              filename="libgazebo_ros_camera.so">
+        <!-- ★ 機体ごとに分離: /beetleN/side_cam/{image_raw,camera_info} -->
+        <robotNamespace>$(arg robot_name)</robotNamespace>
+        <cameraName>side_cam</cameraName>
+        <imageTopicName>image_raw</imageTopicName>
+        <cameraInfoTopicName>camera_info</cameraInfoTopicName>
+        <frameName>$(arg robot_name)/side_camera_optical_frame</frameName>
+        <updateRate>0.0</updateRate>          <!-- ★ 0 = センサの update_rate に従う -->
+        <hackBaseline>0.0</hackBaseline>      <!-- ★ 単眼2台なので P に baseline を入れない -->
+        <!-- ★ camera_info の D をセンサの歪みと一致させる（歪み off なら 0 のまま） -->
+        <xacro:if value="$(arg cam_distortion)">
+          <distortionK1>${cam_k1}</distortionK1>
+          <distortionK2>${cam_k2}</distortionK2>
+          <distortionK3>0.0</distortionK3>
+          <distortionT1>0.0</distortionT1>
+          <distortionT2>0.0</distortionT2>
+        </xacro:if>
+      </plugin>
+    </sensor>
+  </gazebo>
+  
+
+</robot>
