@@ -17,10 +17,9 @@ import os
 from pathlib import Path
 import sys
 
-import numpy as np
 import rospy
 import yaml
-from sensor_msgs.msg import Image, PointCloud2, PointField
+from sensor_msgs.msg import Image, PointCloud2
 from std_msgs.msg import Header
 
 PKG = Path(__file__).resolve().parents[1]
@@ -30,32 +29,8 @@ from beetle.stereo.features import StereoMatcher, draw_matches, features_config 
 from beetle.stereo.frame_sync import RosStereoSync, sync_config          # noqa: E402
 from beetle.stereo.landmark_map import StereoMapper, map_config          # noqa: E402
 from beetle.stereo.rig import StereoRig, inv                             # noqa: E402
+from beetle.stereo.ros_utils import make_cloud, make_image               # noqa: E402
 from beetle.stereo.triangulation import triangulation_config             # noqa: E402
-
-
-def make_cloud(header, X, color=None):
-    """PointCloud2 (x, y, z[, rgb]) from (N, 3) points and optional (N, 3) BGR uint8."""
-    X = np.asarray(X, np.float32).reshape(-1, 3)
-    fields = [PointField('x', 0, PointField.FLOAT32, 1),
-              PointField('y', 4, PointField.FLOAT32, 1),
-              PointField('z', 8, PointField.FLOAT32, 1)]
-    if color is None:
-        data, step = X, 12
-    else:
-        c = np.asarray(color, np.uint32).reshape(-1, 3)
-        rgb = (c[:, 2] << 16) | (c[:, 1] << 8) | c[:, 0]          # BGR -> packed RGB
-        data = np.zeros(len(X), dtype=[('xyz', np.float32, 3), ('rgb', np.uint32)])
-        data['xyz'], data['rgb'] = X, rgb
-        fields.append(PointField('rgb', 12, PointField.FLOAT32, 1))
-        step = 16
-    return PointCloud2(header=header, height=1, width=len(X), fields=fields,
-                       is_bigendian=False, point_step=step, row_step=step * len(X),
-                       data=data.tobytes(), is_dense=True)
-
-
-def make_image(header, img):
-    return Image(header=header, height=img.shape[0], width=img.shape[1], encoding='bgr8',
-                 is_bigendian=0, step=img.shape[1] * 3, data=img.tobytes())
 
 
 def main():

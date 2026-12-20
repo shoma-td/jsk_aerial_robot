@@ -115,7 +115,7 @@ def main():
 
     err, depth, sigma, label = (np.concatenate(rows[k]) for k in ('err', 'depth', 'sigma', 'label'))
     print('\n=== depth error: estimated - true (%d pairs, %s pose) ===' % (
-        n_done, 'ground-truth' if args.gt_pose else 'design'))
+        n_done, 'ground-truth' if args.gt_pose else 'config (StereoCamera.yaml)'))
     for k, name in enumerate(plane_names):
         sel = label == k
         print('%-8s %s' % (name, fmt(robust_stats(err[sel]))))

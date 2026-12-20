@@ -94,15 +94,35 @@ def _robot_extrinsics(cfg, robot):
     return T_root_fc, T_fc_cam
 
 
-def _docked_transform(cfg, T_root1_fc1, T_root2_fc2):
+def _connectors(cfg):
+    """(C_leader, C_follower): root -> connector transforms of both robots."""
     dock = cfg.get('docking') or {}
     direction = float(cfg.get('direction', 1))
     C_l = from_param(dock.get('leader_connector',
                               {'xyz': [direction * 0.26, 0.0, 0.0]}))
     C_f = from_param(dock.get('follower_connector',
                               {'xyz': [-direction * 0.26, 0.0, 0.0]}))
-    P = from_param(dock.get('perturbation'))
+    return C_l, C_f
+
+
+def _docked_transform(cfg, T_root1_fc1, T_root2_fc2):
+    C_l, C_f = _connectors(cfg)
+    P = from_param((cfg.get('docking') or {}).get('perturbation'))
     return inv(T_root1_fc1) @ C_l @ inv(C_f) @ T_root2_fc2 @ P
+
+
+def connector_pose(cfg, T_fc1_fc2):
+    """Follower connector in the leader connector frame (T_lc_fcon) from T_fc1_fc2.
+
+    This is the quantity the tag version's DockingMotion.snapshot() works with
+    (`lc_fc` there). Identity when the robots are docked exactly as designed:
+        T_lc_fcon = inv(C_l) @ T_root1_fc1 @ T_fc1_fc2 @ inv(T_root2_fc2) @ C_f
+    """
+    names = (cfg.get('leader', 'beetle1'), cfg.get('follower', 'beetle2'))
+    T_root1_fc1, _ = _robot_extrinsics(cfg, names[0])
+    T_root2_fc2, _ = _robot_extrinsics(cfg, names[1])
+    C_l, C_f = _connectors(cfg)
+    return inv(C_l) @ T_root1_fc1 @ np.asarray(T_fc1_fc2, float) @ inv(T_root2_fc2) @ C_f
 
 
 # ----------------------------------------------------------------------

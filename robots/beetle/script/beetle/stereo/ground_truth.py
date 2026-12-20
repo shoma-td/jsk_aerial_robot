@@ -91,8 +91,18 @@ class GroundTruthTrack(object):
         return T
 
 
-def read_ground_truth(bag, topic, start_time=None, end_time=None, max_gap=0.05):
-    """GroundTruthTrack from nav_msgs/Odometry messages (header stamps)."""
+def read_ground_truth(bag, topic, start_time=None, end_time=None, max_gap=0.05, margin=1.0):
+    """GroundTruthTrack from nav_msgs/Odometry messages (header stamps).
+
+    The window (bag record times) is widened by `margin` seconds on both sides:
+    images are recorded later than they are captured, so the capture stamps of
+    the first images in a window precede the window start.
+    """
+    import rospy
+    if start_time is not None:
+        start_time = max(start_time - rospy.Duration(margin), rospy.Time(bag.get_start_time()))
+    if end_time is not None:
+        end_time = end_time + rospy.Duration(margin)
     ts, ps, qs = [], [], []
     for _, msg, _ in bag.read_messages(topics=[topic], start_time=start_time, end_time=end_time):
         p, q = msg.pose.pose.position, msg.pose.pose.orientation

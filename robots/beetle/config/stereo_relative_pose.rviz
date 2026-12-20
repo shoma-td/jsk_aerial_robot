@@ -1,0 +1,57 @@
+Panels:
+  - Class: rviz/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz/Grid
+      Name: Grid
+      Enabled: true
+      Reference Frame: <Fixed Frame>
+    - Class: rviz/TF
+      Name: TF
+      Enabled: true
+      Show Names: true
+      Marker Scale: 0.3
+    - Class: rviz/PointCloud2
+      Name: Landmarks
+      Enabled: true
+      Topic: /stereo_relative_pose/landmarks
+      Color Transformer: RGB8
+      Style: Points
+      Size (Pixels): 3
+      Queue Size: 2
+    - Class: rviz/PointCloud2
+      Name: CurrentPoints
+      Enabled: false
+      Topic: /stereo_relative_pose/unused
+      Color Transformer: FlatColor
+      Color: 0; 255; 0
+      Style: Points
+      Size (Pixels): 2
+      Queue Size: 2
+    - Class: rviz/Image
+      Name: Matches
+      Enabled: true
+      Image Topic: /stereo_relative_pose/matches
+      Transport Hint: raw
+      Queue Size: 2
+  Global Options:
+    Fixed Frame: beetle1/fc
+    Background Color: 48; 48; 48
+    Frame Rate: 30
+  Tools:
+    - Class: rviz/MoveCamera
+    - Class: rviz/Select
+  Value: true
+  Views:
+    Current:
+      Class: rviz/Orbit
+      Distance: 4.0
+      Focal Point: {X: 0.0, Y: 0.0, Z: 1.5}
+      Pitch: -1.2
+      Yaw: 4.71
+    Saved: ~
+Window Geometry:
+  Height: 900
+  Width: 1400

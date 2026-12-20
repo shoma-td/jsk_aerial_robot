@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!-- Stage 2: relative pose of the follower from the two side cameras and the landmark map.
+     Needs a map from stereo_mapping.launch (or stereo_map_from_bag.py). -->
+<launch>
+  <arg name="config"     default="$(find beetle)/config/StereoCamera.yaml" />
+  <arg name="map"        default="$(env HOME)/bags/stereo_map.npz" />
+  <arg name="max_rate"   default="10.0" />
+  <arg name="evaluate"   default="true" />   <!-- simulation: log the error against ground truth -->
+  <arg name="rviz"       default="true" />
+
+  <node pkg="beetle" type="stereo_relative_pose_node.py" name="stereo_relative_pose" output="screen">
+    <param name="config"      value="$(arg config)" />
+    <param name="map"         value="$(arg map)" />
+    <param name="max_rate"    value="$(arg max_rate)" />
+    <param name="evaluate"    value="$(arg evaluate)" />
+    <param name="publish_tf"  value="true" />
+    <param name="debug_image" value="true" />
+  </node>
+
+  <node if="$(arg rviz)" pkg="rviz" type="rviz" name="stereo_relative_pose_rviz"
+        args="-d $(find beetle)/config/stereo_relative_pose.rviz" />
+</launch>
