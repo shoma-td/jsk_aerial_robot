@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!-- Stage 1-5: build the landmark map live while the two beetles hover docked.
+     Start after stereo_cam_simulation.launch + takeoff + assembly_motion (docked). -->
+<launch>
+  <arg name="config"     default="$(find beetle)/config/StereoCamera.yaml" />
+  <arg name="num_pairs"  default="30" />
+  <arg name="output"     default="$(env HOME)/bags/stereo_map.npz" />
+  <arg name="max_rate"   default="5.0" />
+  <arg name="rviz"       default="true" />
+
+  <node pkg="beetle" type="stereo_mapping_node.py" name="stereo_mapping" output="screen">
+    <param name="config"      value="$(arg config)" />
+    <param name="num_pairs"   value="$(arg num_pairs)" />
+    <param name="output"      value="$(arg output)" />
+    <param name="docked"      value="true" />
+    <param name="max_rate"    value="$(arg max_rate)" />
+    <param name="debug_image" value="true" />
+  </node>
+
+  <node if="$(arg rviz)" pkg="rviz" type="rviz" name="stereo_mapping_rviz"
+        args="-d $(find beetle)/config/stereo_mapping.rviz" />
+</launch>

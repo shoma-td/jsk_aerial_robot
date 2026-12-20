@@ -307,3 +307,91 @@ class BagStereoReader(object):
 
     def __exit__(self, *exc):
         self.close()
+
+
+class RosStereoSync(object):
+    """Live counterpart of BagStereoReader (stage 1-5): StereoPair from ROS topics.
+
+    Pairs are formed by message_filters.ApproximateTimeSynchronizer with the
+    same `slop`; pairs with |dt| > max_dt are discarded. Only the LATEST pair is
+    kept: if processing is slower than the camera rate, older pairs are
+    dropped (counted in n_overwritten) instead of queueing up. Images are
+    decoded in get_latest(), not in the subscriber callback.
+
+    time_offset is NOT applied here (ApproximateTimeSynchronizer compares raw
+    stamps); a warning is printed if it is non-zero. Fine in simulation.
+
+        sync = RosStereoSync(('beetle1', 'beetle2'), sync_config(cfg))
+        while not rospy.is_shutdown():
+            pair = sync.get_latest(timeout=1.0)
+    """
+
+    def __init__(self, robots=('beetle1', 'beetle2'), sync=None, queue_size=10,
+                 info_timeout=10.0):
+        import threading
+        import message_filters
+        import rospy
+        from sensor_msgs.msg import CameraInfo, CompressedImage, Image
+
+        self.sync = dict(DEFAULT_SYNC)
+        self.sync.update(sync or {})
+        self.robots = tuple(robots)
+        self.image_topics = [topic_for(self.sync['image_topic'], r) for r in self.robots]
+        self.info_topics = [topic_for(self.sync['info_topic'], r) for r in self.robots]
+        if float(self.sync['time_offset']) != 0.0:
+            rospy.logwarn('RosStereoSync: time_offset=%.4f is ignored (raw stamps are compared)',
+                          float(self.sync['time_offset']))
+
+        # intrinsics: once at start-up
+        cams = []
+        for topic in self.info_topics:
+            rospy.loginfo('RosStereoSync: waiting for %s', topic)
+            msg = rospy.wait_for_message(topic, CameraInfo, timeout=info_timeout)
+            cams.append(CameraModel.from_camera_info(msg))
+        self.cam1, self.cam2 = cams
+
+        self._rospy = rospy
+        self._cond = threading.Condition()
+        self._latest = None
+        self.n_pairs = 0            # pairs formed by the synchronizer
+        self.n_rejected = 0         # |dt| > max_dt
+        self.n_overwritten = 0      # replaced before anyone took them
+
+        msg_type = CompressedImage if self.image_topics[0].endswith('/compressed') else Image
+        subs = [message_filters.Subscriber(t, msg_type, queue_size=queue_size,
+                                           buff_size=2 ** 24) for t in self.image_topics]
+        self._sync = message_filters.ApproximateTimeSynchronizer(
+            subs, queue_size=queue_size, slop=float(self.sync['slop']))
+        self._sync.registerCallback(self._callback)
+
+    def _callback(self, m1, m2):
+        t1, t2 = m1.header.stamp.to_sec(), m2.header.stamp.to_sec()
+        max_dt = self.sync.get('max_dt')
+        with self._cond:
+            self.n_pairs += 1
+            if max_dt is not None and abs(t2 - t1) > max_dt:
+                self.n_rejected += 1
+                return
+            if self._latest is not None:
+                self.n_overwritten += 1
+            recv = self._rospy.get_time()
+            self._latest = (self.n_pairs - 1, t1, t2, m1, m2, recv)
+            self._cond.notify_all()
+
+    def get_latest(self, timeout=None):
+        """Newest unread StereoPair, waiting up to timeout [s]; None on timeout."""
+        with self._cond:
+            if self._latest is None:
+                self._cond.wait(timeout)
+            item, self._latest = self._latest, None
+        if item is None:
+            return None
+        n, t1, t2, m1, m2, recv = item
+        return StereoPair(index=n, t1=t1, t2=t2, image1=decode_image(m1),
+                          image2=decode_image(m2), cam1=self.cam1, cam2=self.cam2,
+                          recv1=recv, recv2=recv)
+
+    def stats(self):
+        with self._cond:
+            return {'pairs': self.n_pairs, 'rejected': self.n_rejected,
+                    'overwritten': self.n_overwritten}
