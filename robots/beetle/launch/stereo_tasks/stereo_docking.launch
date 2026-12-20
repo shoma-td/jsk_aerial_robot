@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<!-- Stage 4: re-dock with the stereo relative pose (tag docking with the measurement replaced).
+     Start with both robots separated and hovering. module_ids: first = leader, second = follower. -->
+<launch>
+  <arg name="module_ids"     default="1,2" />
+  <arg name="real_machine"   default="false" />
+  <arg name="config"         default="$(find beetle)/config/StereoCamera.yaml" />
+  <arg name="map"            default="$(env HOME)/bags/stereo_map.npz" />
+  <arg name="docking_config" default="$(find beetle)/config/Dockingconfig_forstereo.yaml" />
+  <arg name="estimator"      default="true" />
+  <arg name="evaluate"       default="true" />
+  <arg name="rviz"           default="false" />
+
+  <include if="$(arg estimator)" file="$(find beetle)/launch/stereo_tasks/stereo_relative_pose.launch">
+    <arg name="config"   value="$(arg config)" />
+    <arg name="map"      value="$(arg map)" />
+    <arg name="evaluate" value="$(arg evaluate)" />
+    <arg name="rviz"     value="$(arg rviz)" />
+  </include>
+
+  <node pkg="beetle" type="assembly_motion_forstereo.py" name="assembly_motion" output="screen">
+    <rosparam command="load" file="$(arg docking_config)" />
+    <param name="module_ids" value="$(arg module_ids)" />
+    <param name="real_machine" value="$(arg real_machine)" />
+  </node>
+</launch>

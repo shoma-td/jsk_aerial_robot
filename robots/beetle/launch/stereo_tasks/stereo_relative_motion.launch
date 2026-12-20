@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!-- Stage 3: move the follower to commanded relative poses using only the stereo estimate.
+     Start with the robots separated and hovering (after disassembly_motion).
+     targets example:  targets:="[[0.5,0,0,0],[0.3,0,0.1,0]]"  (connector gap x,y,z [m], yaw [deg]) -->
+<launch>
+  <arg name="config"    default="$(find beetle)/config/StereoCamera.yaml" />
+  <arg name="map"       default="$(env HOME)/bags/stereo_map.npz" />
+  <arg name="estimator" default="true" />   <!-- also start the stage 2 estimator -->
+  <arg name="evaluate"  default="true" />   <!-- simulation: log ground truth next to the results -->
+  <arg name="rviz"      default="false" />
+  <arg name="frame"     default="connector" />
+  <arg name="targets"   default="" />       <!-- empty: DEFAULT_TARGETS in the node -->
+
+  <include if="$(arg estimator)" file="$(find beetle)/launch/stereo_tasks/stereo_relative_pose.launch">
+    <arg name="config"   value="$(arg config)" />
+    <arg name="map"      value="$(arg map)" />
+    <arg name="evaluate" value="$(arg evaluate)" />
+    <arg name="rviz"     value="$(arg rviz)" />
+  </include>
+
+  <node pkg="beetle" type="stereo_relative_motion_node.py" name="stereo_relative_motion" output="screen">
+    <param name="config"   value="$(arg config)" />
+    <param name="frame"    value="$(arg frame)" />
+    <param name="evaluate" value="$(arg evaluate)" />
+    <rosparam if="$(eval targets != '')" param="targets" subst_value="true">$(arg targets)</rosparam>
+  </node>
+</launch>

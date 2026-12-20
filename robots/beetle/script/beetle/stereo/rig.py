@@ -125,6 +125,15 @@ def connector_pose(cfg, T_fc1_fc2):
     return inv(C_l) @ T_root1_fc1 @ np.asarray(T_fc1_fc2, float) @ inv(T_root2_fc2) @ C_f
 
 
+def fc_from_connector(cfg, T_lc_fcon):
+    """Inverse of connector_pose: T_fc1_fc2 from the connector relative pose."""
+    names = (cfg.get('leader', 'beetle1'), cfg.get('follower', 'beetle2'))
+    T_root1_fc1, _ = _robot_extrinsics(cfg, names[0])
+    T_root2_fc2, _ = _robot_extrinsics(cfg, names[1])
+    C_l, C_f = _connectors(cfg)
+    return inv(T_root1_fc1) @ C_l @ np.asarray(T_lc_fcon, float) @ inv(C_f) @ T_root2_fc2
+
+
 # ----------------------------------------------------------------------
 # stereo rig
 # ----------------------------------------------------------------------
