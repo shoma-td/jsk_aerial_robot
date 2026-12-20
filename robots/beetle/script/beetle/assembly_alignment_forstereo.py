@@ -38,7 +38,7 @@ class StereoDockingMotion(DockingMotion):
             return rospy.get_param('~docking/stereo/' + name, default)
 
         # override the tag-specific gains with the stereo ones
-        self.max_age = param('max_age', 0.5)
+        self.max_age = param('max_age', 1.0)
         self.filter_tau = param('filter_tau', 0.15)
         self.track_gain = param('track_gain', 1.0)
         self.yaw_gain = param('yaw_gain', 0.5)

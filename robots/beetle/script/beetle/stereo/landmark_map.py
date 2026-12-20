@@ -63,7 +63,7 @@ def _jsonable(x):
 @dataclass
 class LandmarkMap:
     X: np.ndarray                  # (N, 3) map frame [m]
-    desc: np.ndarray               # (N, 128) float32 SIFT descriptor (leader view)
+    desc: np.ndarray               # (N, 128) float32 SIFT or (N, 32) uint8 ORB (leader view)
     sigma: np.ndarray              # (N,) isotropic 1-sigma [m]
     n_obs: np.ndarray              # (N,) number of fused observations
     color: np.ndarray              # (N, 3) uint8 BGR (visualization)
@@ -87,7 +87,10 @@ class LandmarkMap:
     def append(self, X, desc, sigma, color):
         n = len(X)
         self.X = np.vstack([self.X, X])
-        self.desc = np.vstack([self.desc, np.asarray(desc, np.float32)])
+        desc = np.asarray(desc)
+        if desc.dtype != np.uint8:
+            desc = desc.astype(np.float32)
+        self.desc = desc.copy() if len(self.desc) == 0 else np.vstack([self.desc, desc])
         self.sigma = np.concatenate([self.sigma, sigma])
         self.n_obs = np.concatenate([self.n_obs, np.ones(n, int)])
         self.color = np.vstack([self.color, np.asarray(color, np.uint8)])
@@ -111,7 +114,8 @@ class LandmarkMap:
         for k in ('T_fc1_cam1', 'T_fc2_cam2', 'T_c1_c2', 'T_w_map'):
             if meta.get(k) is not None:
                 meta[k] = np.array(meta[k])
-        return cls(d['X'], d['desc'].astype(np.float32), d['sigma'], d['n_obs'],
+        desc = d['desc'] if d['desc'].dtype == np.uint8 else d['desc'].astype(np.float32)
+        return cls(d['X'], desc, d['sigma'], d['n_obs'],
                    d['color'], meta)
 
 

@@ -25,7 +25,9 @@ RelativePose.snapshot() returns (p, p, r) in the same convention as the tag
 version of DockingMotion.snapshot(): position of the follower connector in the
 leader connector frame (x multiplied by `direction`) and its rpy.
 """
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+import itertools
 from typing import Optional
 
 import cv2
@@ -33,7 +35,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 
-from .features import FeatureDetector, Features, match_descriptors
+from .features import FeatureDetector, Features, descriptor_distance, match_descriptors
 from .rig import connector_pose, inv, transform_error
 
 DEFAULT_TRACKING = {
@@ -134,21 +136,28 @@ class MapLocalizer(object):
             return np.zeros(0, int), np.zeros(0, int)
         tree = cKDTree(f.uv)
         cands = tree.query_ball_point(uv[vis], p['search_radius_px'])
-        kp, mp, dist = [], [], []
-        for j, c in zip(vis, cands):
-            if not c:
-                continue
-            c = np.asarray(c)
-            d = np.linalg.norm(f.desc[c] - self.lm.desc[j], axis=1)
-            order = np.argsort(d)
-            if len(c) >= 2 and not d[order[0]] < p['guided_ratio'] * d[order[1]]:
-                continue
-            kp.append(c[order[0]])
-            mp.append(j)
-            dist.append(d[order[0]])
-        if not kp:
+        # all (map point, keypoint) candidate pairs as flat arrays, vectorized
+        # (a Python loop over map points took ~120 ms per image)
+        counts = np.fromiter((len(c) for c in cands), int, len(cands))
+        if counts.sum() == 0:
             return np.zeros(0, int), np.zeros(0, int)
-        kp, mp, dist = np.array(kp), np.array(mp), np.array(dist)
+        group = np.repeat(np.arange(len(vis)), counts)          # index into vis
+        kp_all = np.fromiter(itertools.chain.from_iterable(cands), int, counts.sum())
+        # per pair, no BLAS: a matrix product here starts OpenBLAS threads that
+        # fight with the two camera threads (measured 2x slower overall)
+        d = descriptor_distance(f.desc[kp_all], self.lm.desc[vis[group]])
+        # per map point: best and second best keypoint
+        order = np.lexsort((d, group))
+        group_sorted = group[order]
+        first = np.flatnonzero(np.r_[True, group_sorted[1:] != group_sorted[:-1]])
+        best = order[first]
+        has_second = counts[group_sorted[first]] >= 2
+        second = order[np.minimum(first + 1, len(order) - 1)]
+        ok = ~has_second | (d[best] < p['guided_ratio'] * d[second])
+        best = best[ok]
+        kp, mp, dist = kp_all[best], vis[group[best]], d[best]
+        if len(kp) == 0:
+            return np.zeros(0, int), np.zeros(0, int)
         # one keypoint may be the best for several map points: keep the closest descriptor
         order = np.argsort(dist)
         _, first = np.unique(kp[order], return_index=True)
@@ -230,8 +239,17 @@ class RelativePoseEstimator(object):
         self.params.update(tracking_params or {})
         fp = dict((cfg or {}).get('features') or {})
         fp.update(feature_params or {})
-        detector = FeatureDetector(fp.get('nfeatures', 2000), fp.get('contrast_threshold', 0.04))
-        self.localizer = MapLocalizer(landmarks, self.params, detector)
+        # one localizer (own detector) per camera: the two cameras run in parallel
+        # threads, and OpenCV releases the GIL during detection and PnP
+        self.localizers = [MapLocalizer(landmarks, self.params, FeatureDetector.from_params(fp))
+                           for _ in range(2)]
+        if len(landmarks) and (self.localizers[0].detector.kind == 'orb') != (
+                landmarks.desc.dtype == np.uint8):
+            raise ValueError('map descriptors (%s) do not match features.detector=%s: '
+                             'rebuild the map with the same detector'
+                             % (landmarks.desc.dtype, self.localizers[0].detector.kind))
+        self.localizer = self.localizers[0]
+        self.pool = ThreadPoolExecutor(max_workers=2)
         self.reset()
 
     def reset(self):
@@ -243,9 +261,10 @@ class RelativePoseEstimator(object):
     def estimate(self, pair):
         cam1 = pair.cam1 if pair.cam1 is not None else self.rig.cam1
         cam2 = pair.cam2 if pair.cam2 is not None else self.rig.cam2
-        poses = [self.localizer.localize(img, cam, T, n)
-                 for img, cam, T, n in ((pair.image1, cam1, self.T_pred[0], self.prev_inliers[0]),
-                                        (pair.image2, cam2, self.T_pred[1], self.prev_inliers[1]))]
+        jobs = [self.pool.submit(loc.localize, img, cam, T, n)
+                for loc, img, cam, T, n in zip(self.localizers, (pair.image1, pair.image2),
+                                               (cam1, cam2), self.T_pred, self.prev_inliers)]
+        poses = [job.result() for job in jobs]
         for k, cp in enumerate(poses):
             self.T_pred[k] = cp.T_map_cam          # None when lost -> global next time
             self.prev_inliers[k] = cp.n_inliers

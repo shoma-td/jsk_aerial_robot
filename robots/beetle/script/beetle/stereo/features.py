@@ -37,8 +37,13 @@ from .rig import rotation_angle_deg
 # is degenerate: tested on the synthetic poster it was off by 17 deg / 82 deg.
 
 DEFAULT_FEATURES = {
-    'nfeatures': 2000,            # SIFT keeps the strongest n keypoints (0: all)
+    'detector': 'sift',           # 'sift' (float descriptors) or 'orb' (binary, faster).
+                                  # A map only works with the detector it was built with.
+    'nfeatures': 2000,            # keep the strongest n keypoints (SIFT: 0 = all)
     'contrast_threshold': 0.04,   # SIFT default. Lower -> more keypoints on weak texture
+    'orb_fast_threshold': 20,     # ORB corner threshold (OpenCV default 20)
+    'orb_scale_factor': 1.2,      # ORB pyramid scale step
+    'orb_levels': 8,              # ORB pyramid levels
     'ratio': 0.75,                # Lowe ratio test (best / second best distance)
     'mutual': True,               # keep only pairs that choose each other
     'epipolar_px': 1.0,           # Sampson distance threshold [px]
@@ -60,7 +65,7 @@ def features_config(cfg):
 class Features:
     """Keypoints of one image. Rows of every array correspond to each other."""
     uv: np.ndarray                 # (N, 2) distorted pixels
-    desc: np.ndarray               # (N, 128) float32 SIFT descriptors
+    desc: np.ndarray               # (N, 128) float32 SIFT or (N, 32) uint8 ORB descriptors
     size: np.ndarray               # (N,) keypoint diameter [px] (scale)
     angle: np.ndarray              # (N,) orientation [deg]
     response: np.ndarray           # (N,) detector strength
@@ -81,20 +86,38 @@ def to_gray(img):
 
 
 class FeatureDetector(object):
-    """Thin wrapper around cv2.SIFT so that the rest of the code sees arrays only."""
+    """Thin wrapper around cv2.SIFT / cv2.ORB so that the rest of the code sees arrays only."""
 
-    def __init__(self, nfeatures=2000, contrast_threshold=0.04):
-        self.sift = cv2.SIFT_create(nfeatures=int(nfeatures),
-                                    contrastThreshold=float(contrast_threshold))
+    def __init__(self, nfeatures=2000, contrast_threshold=0.04, kind='sift',
+                 orb_fast_threshold=20, orb_scale_factor=1.2, orb_levels=8):
+        self.kind = str(kind).lower()
+        if self.kind == 'sift':
+            self.impl = cv2.SIFT_create(nfeatures=int(nfeatures),
+                                        contrastThreshold=float(contrast_threshold))
+        elif self.kind == 'orb':
+            self.impl = cv2.ORB_create(nfeatures=int(nfeatures) or 2000,
+                                       scaleFactor=float(orb_scale_factor),
+                                       nlevels=int(orb_levels),
+                                       fastThreshold=int(orb_fast_threshold))
+        else:
+            raise ValueError("features.detector must be 'sift' or 'orb', got %r" % kind)
+
+    @classmethod
+    def from_params(cls, params):
+        """From a features_config() dict."""
+        p = dict(DEFAULT_FEATURES)
+        p.update(params or {})
+        return cls(p['nfeatures'], p['contrast_threshold'], p['detector'],
+                   p['orb_fast_threshold'], p['orb_scale_factor'], p['orb_levels'])
 
     def detect(self, img, mask=None):
         """img: BGR or gray uint8. mask: uint8, non-zero = search here."""
-        kps, desc = self.sift.detectAndCompute(to_gray(img), mask)
+        kps, desc = self.impl.detectAndCompute(to_gray(img), mask)
         if desc is None or len(kps) == 0:
             return Features.empty()
         return Features(
             uv=np.array([k.pt for k in kps], dtype=float),
-            desc=np.asarray(desc, dtype=np.float32),
+            desc=np.asarray(desc, dtype=np.uint8 if self.kind == 'orb' else np.float32),
             size=np.array([k.size for k in kps], dtype=float),
             angle=np.array([k.angle for k in kps], dtype=float),
             response=np.array([k.response for k in kps], dtype=float))
@@ -103,6 +126,24 @@ class FeatureDetector(object):
 # ----------------------------------------------------------------------
 # descriptor matching
 # ----------------------------------------------------------------------
+_POPCOUNT = np.array([bin(i).count('1') for i in range(256)], np.uint8)
+
+
+def descriptor_distance(a, b):
+    """Row-wise distance of two descriptor arrays of the same shape.
+
+    float (SIFT): Euclidean. uint8 (binary, ORB): Hamming = number of differing bits.
+    """
+    if a.dtype == np.uint8:
+        return _POPCOUNT[np.bitwise_xor(a, b)].sum(axis=1).astype(float)
+    diff = a - b
+    return np.sqrt(np.einsum('ij,ij->i', diff, diff))
+
+
+def descriptor_norm(desc):
+    return cv2.NORM_HAMMING if desc.dtype == np.uint8 else cv2.NORM_L2
+
+
 def match_descriptors(desc1, desc2, ratio=0.75, mutual=True):
     """Indices (idx1, idx2) and descriptor distances of accepted matches.
 
@@ -113,7 +154,7 @@ def match_descriptors(desc1, desc2, ratio=0.75, mutual=True):
     empty = (np.zeros(0, int), np.zeros(0, int), np.zeros(0))
     if len(desc1) == 0 or len(desc2) == 0:
         return empty
-    bf = cv2.BFMatcher(cv2.NORM_L2)
+    bf = cv2.BFMatcher(descriptor_norm(desc1))
     idx1, idx2, dist = [], [], []
     for cand in bf.knnMatch(desc1, desc2, k=2):
         if len(cand) == 0:
@@ -254,8 +295,7 @@ class StereoMatcher(object):
     def __init__(self, params=None):
         self.params = dict(DEFAULT_FEATURES)
         self.params.update(params or {})
-        self.detector = FeatureDetector(self.params['nfeatures'],
-                                        self.params['contrast_threshold'])
+        self.detector = FeatureDetector.from_params(self.params)
 
     def match(self, img1, img2, cam1, cam2, E=None, disparity_range=None,
               mask1=None, mask2=None):

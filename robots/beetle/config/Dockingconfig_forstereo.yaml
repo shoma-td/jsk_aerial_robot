@@ -3,7 +3,7 @@
 docking:
   stereo:
     topic: /stereo_relative_pose/connector_pose
-    max_age: 0.5              # [s] receive age; the estimator runs at ~10 Hz
+    max_age: 1.0              # [s] receive age; the estimator gives ~5-7 Hz, Gazebo load can leave gaps
     filter_tau: 0.15          # [s] p, r low-pass (as the tag version)
     track_gain: 1.0           # [1/s]
     yaw_gain: 0.5             # [1/s]
