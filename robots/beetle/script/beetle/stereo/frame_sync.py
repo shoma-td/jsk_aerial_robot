@@ -342,14 +342,6 @@ class RosStereoSync(object):
             rospy.logwarn('RosStereoSync: time_offset=%.4f is ignored (raw stamps are compared)',
                           float(self.sync['time_offset']))
 
-        # intrinsics: once at start-up
-        cams = []
-        for topic in self.info_topics:
-            rospy.loginfo('RosStereoSync: waiting for %s', topic)
-            msg = rospy.wait_for_message(topic, CameraInfo, timeout=info_timeout)
-            cams.append(CameraModel.from_camera_info(msg))
-        self.cam1, self.cam2 = cams
-
         self._rospy = rospy
         self._cond = threading.Condition()
         self._latest = None
@@ -363,6 +355,18 @@ class RosStereoSync(object):
         self._sync = message_filters.ApproximateTimeSynchronizer(
             subs, queue_size=queue_size, slop=float(self.sync['slop']))
         self._sync.registerCallback(self._callback)
+
+        # intrinsics: once at start-up, AFTER the image subscribers exist.
+        # Gazebo starts a camera's 30 Hz cycle when the camera gets its first
+        # subscriber. Waiting for camera_info first switched the two cameras on
+        # at different moments: their frames were then 11-17 ms apart and every
+        # pair was rejected by max_dt. Subscribing both images first keeps dt = 0.
+        cams = []
+        for topic in self.info_topics:
+            rospy.loginfo('RosStereoSync: waiting for %s', topic)
+            msg = rospy.wait_for_message(topic, CameraInfo, timeout=info_timeout)
+            cams.append(CameraModel.from_camera_info(msg))
+        self.cam1, self.cam2 = cams
 
     def _callback(self, m1, m2):
         t1, t2 = m1.header.stamp.to_sec(), m2.header.stamp.to_sec()
