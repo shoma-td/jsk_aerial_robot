@@ -8,8 +8,8 @@ docking:
     # apriltag_ros tag frame: x right, y up, z out of the tag toward the camera
     # (a frontal tag is reported as 180 deg about the optical x axis).
     tag_rpy:    [1.570796, 0.0, 1.570796]
-  prealign_gap: 1.00           # intermediate interface gap, m
-  position_tolerance: 0.02     # prealignment gap error and Y/Z errors, m
+  prealign_gap: 0.15           # intermediate interface gap, m
+  position_tolerance: 0.05     # prealignment gap error and Y/Z errors, m
   prealign_angle_tolerance_deg: 3.0  # mutual interface RPY before approach
   angle_tolerance_deg: 8.6     # final locking RPY tolerance (~original 0.15 rad)
   approach_speed: 0.1          # axial waypoint speed upper bound, m/s
@@ -27,7 +27,7 @@ docking:
   contact_lock_gap: 0.05      # freeze aligned Y/Z waypoint inside this actual gap, m
   slowdown_gain: 2.0          # slow the waypoint near each fixed goal, 1/s
   insertion_depth: 0.05       # final inward target offset, m
-  final_x_tolerance: 0.02     # lock when gap is in [-insertion_depth, final_x_tolerance)
+  final_x_tolerance: 0.04     # lock when gap is in [-insertion_depth, final_x_tolerance)
   final_y_tolerance: 0.02
   final_z_tolerance: 0.015
   reference:

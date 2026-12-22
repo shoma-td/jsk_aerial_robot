@@ -10,7 +10,7 @@ navigation:
   max_modules_num: 8  # maximum number of modules in the system
 
   # Temporary low takeoff target for unified-mode takeoff diagnosis.
-  takeoff_height: 0.8 #1.0 for aerial towing;1.2 for static aerial towing；0.9 for static pushing；0.8 for static toruqe test
+  takeoff_height: 0.6 #1.0 for aerial towing;1.2 for static aerial towing；0.9 for static pushing；0.8 for static toruqe test
   outdoor_takeoff_height: 1.5
   convergent_duration: 10.0
   land_descend_vel: -0.15
