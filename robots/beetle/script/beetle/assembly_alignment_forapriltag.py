@@ -136,6 +136,10 @@ class DockingMotion:
                                             for robot in (self.leader, self.follower))
         if self.started and not good:
             self.abort(reason='left HOVER')
+        elif not good and not self.aborted:
+            rospy.logwarn_throttle(1, '[Docking] waiting for HOVER (5): flight_state %s=%s, %s=%s' %
+                                   (self.leader, self.flight.get(self.leader),
+                                    self.follower, self.flight.get(self.follower)))
         return good and not self.aborted
 
     def abort(self, _msg=None, reason='operator interruption'):
@@ -275,6 +279,7 @@ class DockingMotion:
         now =rospy.Time.now().to_sec()
         phase = self.guidance.update(now, position, angles, trajectory)
         command = self.guidance.command
+        v_body, yaw_rate = None, 0.0
         if command is not None:
             v_frame = self.guidance.velocity + self.track_gain * (command - position)
             v_frame[0] *= self.direction
@@ -286,10 +291,12 @@ class DockingMotion:
             rospy.loginfo('[Docking] phase=%s gap=%.3f yz=%s relative_rpy_deg=%s', phase, position[0],
                           position[1:].tolist(), np.degrees(angles).tolist())
             self.last_phase = phase
-        rospy.loginfo_throttle(.5, '[Docking] phase=%s gap=%.3f yz=%s relative_rpy_deg=%s target_xyz=%s axial_cmd=%.3f correction_locked=%s' %
+        rospy.loginfo_throttle(.5, '[Docking] phase=%s gap=%.3f yz=%s relative_rpy_deg=%s target_xyz=%s axial_cmd=%.3f correction_locked=%s cmd_vel_body=%s yaw_rate=%.3f' %
                                (phase, position[0], position[1:].tolist(), np.degrees(angles).tolist(),
                                 None if command is None else command.tolist(),
-                                self.guidance.axial_velocity, self.guidance.correction_locked))
+                                self.guidance.axial_velocity, self.guidance.correction_locked,
+                                None if v_body is None else np.round(np.clip(v_body, -self.max_speed, self.max_speed), 3).tolist(),
+                                yaw_rate))
         self.rate.sleep()
         return phase
 
