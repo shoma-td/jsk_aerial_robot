@@ -4,10 +4,13 @@
        Order of module_ids follows increasing X: first = leader, second = follower. -->
   <arg name="module_ids" default="1,2"/>
   <arg name="real_machine" default="false"/>
+  <!-- Test only: skip the HOVER check of both aircraft. Never true in flight. -->
+  <arg name="skip_hover_check" default="false"/>
   <arg name="docking_config" default="$(find beetle)/config/Dockingconfig_forapriltag.yaml"/>
   <node pkg="beetle" type="assembly_motion_forapriltag.py" name="assembly_motion" output="screen">
     <rosparam command="load" file="$(arg docking_config)"/>
     <param name="module_ids" value="$(arg module_ids)"/>
     <param name="real_machine" value="$(arg real_machine)"/>
+    <param name="skip_hover_check" value="$(arg skip_hover_check)"/>
   </node>
 </launch>

@@ -51,6 +51,10 @@ class DockingMotion:
             else:
                 parameters[name] = rospy.get_param('~docking/'+name, value)
         self.guidance = DockingGuidance(DockingConfig(**parameters))
+        # Test only: treat both aircraft as HOVER regardless of flight_state.
+        self.skip_hover_check = rospy.get_param('~skip_hover_check', False)
+        if self.skip_hover_check:
+            rospy.logwarn('[Docking] HOVER check is DISABLED (test mode). Do not use in flight.')
         #self.world = rospy.get_param('~docking/world_frame', 'world')
         #self.baselink = rospy.get_param('~docking/baselink_frame', 'fc')
         self.leader_connector = connector_matrix(
@@ -128,7 +132,8 @@ class DockingMotion:
         self.flight[robot] = msg.data
 
     def ready(self):
-        good = all(self.flight.get(robot) == self.HOVER for robot in (self.leader, self.follower))
+        good = self.skip_hover_check or all(self.flight.get(robot) == self.HOVER
+                                            for robot in (self.leader, self.follower))
         if self.started and not good:
             self.abort(reason='left HOVER')
         return good and not self.aborted
